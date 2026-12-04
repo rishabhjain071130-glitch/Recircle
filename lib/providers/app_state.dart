@@ -116,17 +116,33 @@ class AppState extends ChangeNotifier {
 
   void _setProfile(Map<String, dynamic> profile) {
     currentRole = profile['role']?.toString();
+    final address = profile['address']?.toString().trim() ?? '';
+    final city = profile['city']?.toString().trim() ?? '';
+    final pinCode = profile['pinCode']?.toString().trim() ?? '';
+    final location = profile['location']?.toString().trim();
     _user = User(
-      name: profile['name']?.toString() ?? 'ReCircle User',
+      name: profile['name']?.toString().trim() ?? '',
       email: profile['email']?.toString() ?? '',
-      phone: _user.phone,
-      location: _user.location,
+      phone: profile['phone']?.toString().trim() ?? '',
+      address: address,
+      city: city,
+      pinCode: pinCode,
+      location: location?.isNotEmpty == true
+          ? location!
+          : [
+              address,
+              city,
+              pinCode,
+            ].where((part) => part.isNotEmpty).join(', '),
+      avatarUrl: profile['avatarUrl']?.toString() ?? '',
+      createdAt: DateTime.tryParse(profile['createdAt']?.toString() ?? ''),
     );
   }
 
   Future<void> logout() async {
     await api.clearToken();
     currentRole = null;
+    _user = User.defaultUser;
     _pickups.clear();
     _notifications.clear();
     _unreadNotificationCount = 0;
@@ -163,6 +179,7 @@ class AppState extends ChangeNotifier {
       requestError = error.message;
       if (error.statusCode == 401) {
         currentRole = null;
+        _user = User.defaultUser;
         _pickups.clear();
         _notifications.clear();
         _unreadNotificationCount = 0;
@@ -194,6 +211,7 @@ class AppState extends ChangeNotifier {
     } on ApiException catch (error) {
       if (error.statusCode == 401) {
         currentRole = null;
+        _user = User.defaultUser;
         _pickups.clear();
         _notifications.clear();
         _unreadNotificationCount = 0;
@@ -245,6 +263,7 @@ class AppState extends ChangeNotifier {
       notificationError = error.message;
       if (error.statusCode == 401) {
         currentRole = null;
+        _user = User.defaultUser;
         _notifications.clear();
         _unreadNotificationCount = 0;
       }
