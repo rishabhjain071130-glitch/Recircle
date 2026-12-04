@@ -16,7 +16,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final captureService = _RecordingImageCaptureService();
-    final appState = AppState();
+    final appState = AppState()..sessionReady = true;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.theme.copyWith(splashFactory: NoSplash.splashFactory),
@@ -34,30 +34,38 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Book Pickup'));
+    await _scrollTo(tester, find.text('Book a Pickup'));
+    await tester.tap(find.text('Book a Pickup'));
     await tester.pumpAndSettle();
     expect(find.text('Book Recycling Pickup'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sell / Reuse'));
+    await _scrollTo(tester, find.text('My Pickup Requests'));
+    await tester.tap(find.text('My Pickup Requests'));
     await tester.pumpAndSettle();
-    expect(captureService.sources.last, ImageSource.gallery);
-    expect(find.text('Take Photo'), findsOneWidget);
+    expect(find.text('My Pickups'), findsOneWidget);
 
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scan Item'));
-    await tester.pumpAndSettle();
-    expect(captureService.sources.last, ImageSource.camera);
-
-    await tester.tap(find.text('Home').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('AI Assistant'));
+    await _scrollTo(tester, find.text('Analyze E-Waste'));
+    await tester.tap(find.text('Analyze E-Waste'));
     await tester.pumpAndSettle();
     expect(find.text('Take Photo'), findsOneWidget);
-    expect(captureService.sources.length, 2);
+    expect(captureService.sources, isEmpty);
   });
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  for (var attempt = 0; attempt < 12; attempt++) {
+    if (finder.hitTestable().evaluate().isNotEmpty) return;
+    await tester.drag(
+      find.byKey(const ValueKey<String>('customer-dashboard-scroll')),
+      const Offset(0, -320),
+    );
+    await tester.pumpAndSettle();
+  }
+  expect(finder.hitTestable(), findsOneWidget);
 }
 
 class _RecordingImageCaptureService implements ImageCaptureService {
