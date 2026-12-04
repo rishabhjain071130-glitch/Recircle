@@ -82,7 +82,7 @@ class Pickup {
   factory Pickup.fromApiJson(Map<String, dynamic> json) {
     final item = (json['item'] as Map?)?.cast<String, dynamic>() ?? {};
     final pickup = (json['pickup'] as Map?)?.cast<String, dynamic>() ?? {};
-    final rawStatus = json['status'] as String? ?? 'Submitted';
+    final rawStatus = json['status']?.toString() ?? 'Submitted';
     final status = switch (rawStatus) {
       'Accepted' => PickupStatus.partnerAssigned,
       'Collected' => PickupStatus.collected,
@@ -107,7 +107,12 @@ class Pickup {
           DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
       notes: pickup['notes']?.toString(),
-      partnerName: (json['partner'] as Map?)?['name']?.toString(),
+      // Mongo returns an ObjectId string unless the route populates partner.
+      // Accept both API shapes so a valid request document always parses.
+      partnerName: switch (json['partner']) {
+        final Map partner => partner['name']?.toString(),
+        _ => null,
+      },
       statusHistory: ((json['history'] as List?) ?? const [])
           .whereType<Map>()
           .map((entry) => entry.cast<String, dynamic>())

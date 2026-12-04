@@ -390,6 +390,7 @@ test('partner declines are private to that partner and availability controls eli
   const profileBody = { name: partnerA.name, phone: partnerA.phone, address: partnerA.address, city: partnerA.city, pinCode: partnerA.pinCode, serviceArea: partnerA.serviceArea, partnerAvailable: false };
   assert.equal((await request(app).patch('/api/v1/partner/profile').set('Authorization', `Bearer ${tokenA}`).send(profileBody)).body.data.partnerAvailable, false);
   assert.deepEqual((await request(app).get('/api/v1/partner/requests/eligible').set('Authorization', `Bearer ${tokenA}`)).body.data, []);
+  assert.equal((await request(app).post(`/api/v1/partner/requests/${id}/accept`).set('Authorization', `Bearer ${tokenA}`).send({})).status, 409);
   assert.equal((await request(app).patch('/api/v1/partner/profile').set('Authorization', `Bearer ${tokenA}`).send({ ...profileBody, partnerAvailable: true })).status, 200);
   assert.equal((await request(app).post(`/api/v1/partner/requests/${id}/reject`).set('Authorization', `Bearer ${tokenA}`).send({ reason: 'Outside my service area' })).status, 200);
   assert.deepEqual((await request(app).get('/api/v1/partner/requests/eligible').set('Authorization', `Bearer ${tokenA}`)).body.data, []);
@@ -442,6 +443,7 @@ test('customer can route a pickup to a selected available partner', async () => 
   assert.equal(assignedInbox.body.data.items[0].relatedPickupId, created.body.data._id);
   const unselectedInbox = await request(app).get('/api/v1/notifications').set('Authorization', `Bearer ${tokenB}`);
   assert.equal(unselectedInbox.body.data.items.length, 0);
+  assert.equal((await request(app).post(`/api/v1/partner/requests/${created.body.data._id}/accept`).set('Authorization', `Bearer ${tokenB}`).send({})).status, 409);
 
   const eligibleA = await request(app)
     .get('/api/v1/partner/requests/eligible')
@@ -597,13 +599,20 @@ test('customer submission is shared with partner, single claim wins, and transit
   assert.deepEqual(claims.map((claim) => claim.status).sort(), [200, 409]);
   const winner = claims.find((claim) => claim.status === 200);
   assert.ok(winner.body.data.pickup.address);
+  const wonToken = winner.body.data.partner.toString() === (await User.findOne({ email: 'partner@example.com' })).id ? partner : otherPartner;
+  const assignedAfterAccept = await request(app).get('/api/v1/partner/requests/mine').set('Authorization', `Bearer ${wonToken}`);
+  assert.equal(assignedAfterAccept.status, 200);
+  assert.equal(assignedAfterAccept.body.data.length, 1);
+  assert.equal(assignedAfterAccept.body.data[0].status, 'Accepted');
+  assert.ok(assignedAfterAccept.body.data[0].partner.name);
+  assert.deepEqual((await request(app).get('/api/v1/partner/requests/eligible').set('Authorization', `Bearer ${wonToken}`)).body.data, []);
   const customerInboxAfterAccept = await request(app).get('/api/v1/notifications').set('Authorization', `Bearer ${customer}`);
   assert.equal(customerInboxAfterAccept.body.data.items[0].type, 'pickup_accepted');
-  const wonToken = winner.body.data.partner.toString() === (await User.findOne({ email: 'partner@example.com' })).id ? partner : otherPartner;
   const invalid = await request(app).patch(`/api/v1/partner/requests/${id}/status`).set('Authorization', `Bearer ${wonToken}`).send({ status: 'Completed' });
   assert.equal(invalid.status, 409);
   const collected = await request(app).patch(`/api/v1/partner/requests/${id}/status`).set('Authorization', `Bearer ${wonToken}`).send({ status: 'Collected', note: 'Collected safely' });
   assert.equal(collected.status, 200);
+  assert.deepEqual((await request(app).get('/api/v1/partner/requests/mine').set('Authorization', `Bearer ${wonToken}`)).body.data.map((entry) => entry.status), ['Collected']);
   assert.equal((await request(app).patch(`/api/v1/partner/requests/${id}/status`).set('Authorization', `Bearer ${wonToken}`).send({ status: 'Collected' })).status, 409);
   const customerId = (await User.findOne({ email: 'riya@example.com' })).id;
   assert.equal(await Notification.countDocuments({ userId: customerId, relatedPickupId: id, type: 'pickup_collected' }), 1);
@@ -619,8 +628,14 @@ test('customer submission is shared with partner, single claim wins, and transit
   assert.equal(forbidden.status, 403);
   const delivered = await request(app).patch(`/api/v1/partner/requests/${id}/status`).set('Authorization', `Bearer ${wonToken}`).send({ status: 'ReceivedForProcessing' });
   assert.equal(delivered.status, 200);
+  const customerProcessing = await request(app).get(`/api/v1/requests/${id}`).set('Authorization', `Bearer ${customer}`);
+  assert.equal(customerProcessing.body.data.status, 'ReceivedForProcessing');
   const processingComplete = await request(app).patch(`/api/v1/partner/requests/${id}/status`).set('Authorization', `Bearer ${wonToken}`).send({ status: 'Completed' });
   assert.equal(processingComplete.status, 200);
+  const completedMine = await request(app).get('/api/v1/partner/requests/mine').set('Authorization', `Bearer ${wonToken}`);
+  assert.deepEqual(completedMine.body.data.map((entry) => entry.status), ['Completed']);
+  assert.equal(completedMine.body.data.filter((entry) => entry.status === 'Completed').length, 1);
+  assert.equal((await request(app).get(`/api/v1/requests/${id}`).set('Authorization', `Bearer ${customer}`)).body.data.status, 'Completed');
   assert.deepEqual(processingComplete.body.data.history.map((event) => event.to), ['Submitted', 'Accepted', 'Collected', 'ReceivedForProcessing', 'Completed']);
   assert.equal(processingComplete.body.data.history.at(-1).actor.toString(), processingComplete.body.data.partner.toString());
   assert.equal(await Notification.countDocuments({ userId: customerId, relatedPickupId: id }), 4);

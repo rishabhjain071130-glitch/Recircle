@@ -496,7 +496,7 @@ module.exports = (models = {}, config = {}, { analyzeImage } = {}) => {
   });
 
   router.get('/partner/requests/mine', auth(config, 'partner'), async (req, res, next) => {
-    try { const data = await models.PickupRequest.find({ partner: req.user.id, status: { $ne: 'Cancelled' } }).sort({ updatedAt: -1 }).limit(100); res.json({ success: true, data }); } catch (error) { next(error); }
+    try { const data = await models.PickupRequest.find({ partner: req.user.id, status: { $ne: 'Cancelled' } }).sort({ updatedAt: -1 }).limit(100).populate('partner', 'name'); res.json({ success: true, data }); } catch (error) { next(error); }
   });
 
   router.post('/partner/requests/:id/reject', auth(config, 'partner'), async (req, res, next) => {
@@ -553,7 +553,14 @@ module.exports = (models = {}, config = {}, { analyzeImage } = {}) => {
   router.post('/partner/requests/:id/accept', auth(config, 'partner'), async (req, res, next) => {
     try {
       if (!validRequestId(req, res)) return;
-      const result = await models.PickupRequest.updateOne({ _id: req.params.id, status: 'Submitted', partner: null, rejectedBy: { $ne: req.user.id } }, { $set: { partner: req.user.id, status: 'Accepted' }, $push: { history: { from: 'Submitted', to: 'Accepted', actor: req.user.id, at: new Date() } } });
+      if (!req.user.partnerAvailable) return res.status(409).json({ success: false, error: { message: 'Set your partner availability before accepting pickups' } });
+      const result = await models.PickupRequest.updateOne({
+        _id: req.params.id,
+        status: 'Submitted',
+        partner: null,
+        rejectedBy: { $ne: req.user.id },
+        $or: [{ preferredPartner: null }, { preferredPartner: req.user.id }],
+      }, { $set: { partner: req.user.id, status: 'Accepted' }, $push: { history: { from: 'Submitted', to: 'Accepted', actor: req.user.id, at: new Date() } } });
       if (result.modifiedCount !== 1) return res.status(409).json({ success: false, error: { message: 'Request is no longer available' } });
       const pickup = await models.PickupRequest.findById(req.params.id);
       await createNotification(models, pickupNotification({
