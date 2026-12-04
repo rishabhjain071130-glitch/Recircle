@@ -46,8 +46,8 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen>
       await widget.appState.refreshRequests();
     } on ApiException catch (error) {
       _error = error.message;
-    } catch (_) {
-      _error = 'Could not load requests. Check the connection and retry.';
+    } catch (error) {
+      _error = widget.appState.requestError ?? error.toString();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -245,26 +245,41 @@ class _PartnerDashboardScreenState extends State<PartnerDashboardScreen>
           tooltip: 'Sign out',
         ),
       ],
-      bottom: TabBar(
-        controller: _tabs,
-        tabs: [
-          const Tab(text: 'Available'),
-          Tab(text: 'Assigned (${widget.appState.pickups.length})'),
-        ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(kTextTabBarHeight),
+        child: ListenableBuilder(
+          listenable: widget.appState,
+          builder: (context, _) => TabBar(
+            controller: _tabs,
+            tabs: [
+              const Tab(text: 'Available'),
+              Tab(
+                text:
+                    'Assigned (${widget.appState.pickups.where((pickup) => pickup.status == PickupStatus.partnerAssigned).length})',
+              ),
+            ],
+          ),
+        ),
       ),
     ),
     body: Column(
       children: [
-        if (_error != null)
-          MaterialBanner(
-            content: Text(_error!),
-            actions: [
-              TextButton(
-                onPressed: _refreshEligible,
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        ListenableBuilder(
+          listenable: widget.appState,
+          builder: (context, _) {
+            final error = _error ?? widget.appState.requestError;
+            if (error == null) return const SizedBox.shrink();
+            return MaterialBanner(
+              content: Text(error),
+              actions: [
+                TextButton(
+                  onPressed: _refreshEligible,
+                  child: const Text('Retry'),
+                ),
+              ],
+            );
+          },
+        ),
         if (_loading) const LinearProgressIndicator(),
         ListenableBuilder(
           listenable: widget.appState,

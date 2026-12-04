@@ -325,6 +325,10 @@ class ReCircleApi {
           503 =>
             isAnalysisRequest
                 ? 'Image analysis is temporarily unavailable. Please retry shortly.'
+                : error is Map &&
+                      error['message'] is String &&
+                      error['message'] != 'Internal server error'
+                ? error['message'] as String
                 : 'ReCircle is temporarily unavailable. Please retry shortly.',
           504 =>
             isAnalysisRequest

@@ -145,14 +145,20 @@ class AppState extends ChangeNotifier {
       final result = isPartner
           ? await api.get('/partner/requests/mine')
           : await api.get('/requests/mine');
-      final data = (result as List?) ?? const [];
+      if (result is! List) {
+        throw const ApiException(
+          'The server returned an invalid requests list.',
+        );
+      }
+      // Parse the complete response before replacing cached records. A single
+      // malformed document must not make a refresh look like an empty inbox.
+      final pickups = result
+          .whereType<Map>()
+          .map((entry) => Pickup.fromApiJson(entry.cast<String, dynamic>()))
+          .toList();
       _pickups
         ..clear()
-        ..addAll(
-          data.whereType<Map>().map(
-            (entry) => Pickup.fromApiJson(entry.cast<String, dynamic>()),
-          ),
-        );
+        ..addAll(pickups);
     } on ApiException catch (error) {
       requestError = error.message;
       if (error.statusCode == 401) {
@@ -161,6 +167,9 @@ class AppState extends ChangeNotifier {
         _notifications.clear();
         _unreadNotificationCount = 0;
       }
+      rethrow;
+    } catch (error) {
+      requestError = 'Could not parse pickup requests: $error';
       rethrow;
     } finally {
       loadingRequests = false;
@@ -318,9 +327,12 @@ class AppState extends ChangeNotifier {
         .toList();
   }
 
-  Future<void> acceptRequest(String id) async {
-    await api.post('/partner/requests/$id/accept');
-    await refreshRequests();
+  Future<Pickup> acceptRequest(String id) async {
+    final result = await api.post('/partner/requests/$id/accept');
+    final pickup = Pickup.fromApiJson((result as Map).cast<String, dynamic>());
+    _upsertPickup(pickup);
+    await _refreshPartnerAfterMutation();
+    return pickup;
   }
 
   Future<void> updatePartnerStatus(
@@ -334,11 +346,38 @@ class AppState extends ChangeNotifier {
       PickupStatus.completed => 'Completed',
       _ => throw const ApiException('This status transition is not available.'),
     };
-    await api.patch('/partner/requests/$id/status', {
+    final result = await api.patch('/partner/requests/$id/status', {
       'status': status,
       if (note.isNotEmpty) 'note': note,
     });
-    await refreshRequests();
+    final pickup = Pickup.fromApiJson((result as Map).cast<String, dynamic>());
+    _upsertPickup(pickup);
+    await _refreshPartnerAfterMutation();
+  }
+
+  void _upsertPickup(Pickup pickup) {
+    final index = _pickups.indexWhere((item) => item.id == pickup.id);
+    if (index < 0) {
+      _pickups.insert(0, pickup);
+    } else {
+      _pickups[index] = pickup;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _refreshPartnerAfterMutation() async {
+    // The mutation response is authoritative and already stored above. Keep
+    // it visible if either follow-up refresh is temporarily unavailable.
+    try {
+      await refreshRequests();
+    } catch (_) {
+      // The refresh exposes its useful error through requestError.
+    }
+    try {
+      await refreshNotifications();
+    } catch (_) {
+      // The refresh exposes its useful error through notificationError.
+    }
   }
 
   void toggleSavedReuseIdea(String ideaId) {
