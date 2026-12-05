@@ -91,24 +91,16 @@ Release builds are restricted to `https://recircle-backend-upbt.onrender.com/api
 
 Atlas starts as a separate database; this deployment does not alter or delete the local database. If existing development records are needed, take a verified backup first and migrate only the required collections with `mongodump`/`mongorestore` using separately protected local and Atlas URIs. Test the restored data in a separate Atlas database before pointing a live service at it. Do not overwrite the existing local database.
 
-### Google Maps and nearby collection partners
+### Nearby collection partners and OpenStreetMap
 
-The customer app now includes **Nearby Partners**. It requests foreground location permission, shows the customer's position on Google Maps, and loads only approved, active, currently available ReCircle partners from the backend. Partner locations are stored as GeoJSON points in a dedicated `PartnerLocation` collection with a MongoDB `2dsphere` index, and the API returns partners ordered by distance.
+The customer app includes **Nearby Partners**. It requests foreground location permission, shows the customer's position with `flutter_map` and OpenStreetMap tiles, and loads only approved, active, currently available ReCircle partners from the backend. Partner locations are stored as GeoJSON points in a dedicated `PartnerLocation` collection with a MongoDB `2dsphere` index, and the API returns partners ordered by distance. The current map does not use Google Maps or require a Google Maps API key.
 
 The backend endpoints are:
 - `PATCH /api/v1/partners/me/location` — approved partner publishes their current collection point.
 - `DELETE /api/v1/partners/me/location` — approved partner removes their published point.
 - `GET /api/v1/partners/nearby?latitude=<lat>&longitude=<lng>&radiusKm=<1-50>` — authenticated customers receive nearby approved and available partners.
 
-For Android, create a Google Maps Platform project with billing enabled, enable **Maps SDK for Android**, create an Android-restricted API key, and add the ReCircle package name plus the SHA-1 fingerprint for the certificate used by the build. Google recommends restricting the key to the specific SDKs and applications that use it. The current Android application ID is `com.example.recircle`.
-
-For local builds, add the key to the ignored Android `local.properties` file:
-
-``properties
-MAPS_API_KEY=YOUR_RESTRICTED_ANDROID_MAPS_KEY
-``
-
-Do not commit the key. The Android Gradle configuration reads it from `local.properties` and injects it into the Maps SDK manifest placeholder. The app also requests coarse/fine foreground location permissions through `geolocator`.
+The app requests coarse/fine foreground location permissions through `geolocator`. OpenStreetMap's public tile servers have usage policies and are not a guaranteed production tile service; select a suitable provider or host tiles before scaling traffic. No map key is currently required by this implementation.
 
 The customer home screen exposes **Nearby Partners**. Partner Dashboard exposes a location button that publishes the partner's current collection point. A partner must be approved and available before their marker is returned to customers.
 
@@ -166,4 +158,4 @@ The Flutter admin dashboard currently provides service totals, customer and pick
 
 ### Zero-cost map setup
 
-The Android customer map uses `flutter_map` with OpenStreetMap tiles, so this development version does not require a Google Maps API key or billing account. OpenStreetMap public tiles have usage restrictions, so a suitable tile provider or self-hosted tiles should be used before large-scale production traffic.
+The Android customer map uses `flutter_map` with OpenStreetMap tiles. OpenStreetMap public tiles have usage restrictions, so a suitable tile provider or self-hosted tiles should be used before large-scale production traffic.

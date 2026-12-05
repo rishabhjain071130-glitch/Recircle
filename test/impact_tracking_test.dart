@@ -56,7 +56,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Estimated Waste Diverted'), findsOneWidget);
-    expect(find.text('Demo Points'), findsOneWidget);
+    expect(find.text('Rewards'), findsOneWidget);
+    expect(find.text('Soon'), findsOneWidget);
+    expect(find.text('Demo Points'), findsNothing);
 
     await tester.tap(find.byTooltip('How is this estimated?'));
     await tester.pumpAndSettle();

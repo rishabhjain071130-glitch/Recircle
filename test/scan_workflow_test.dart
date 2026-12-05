@@ -12,6 +12,7 @@ import 'package:recircle/models/item_analysis_result.dart';
 import 'package:recircle/models/item_category.dart';
 import 'package:recircle/models/pickup.dart';
 import 'package:recircle/models/recycling_item.dart';
+import 'package:recircle/models/user.dart';
 import 'package:recircle/models/reuse_idea.dart';
 import 'package:recircle/providers/app_state.dart';
 import 'package:recircle/screens/ai_screen.dart';
@@ -173,6 +174,19 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final appState = AppState(api: _SuccessfulRequestApi());
+    appState.currentRole = 'customer';
+    appState.sessionReady = true;
+    appState.updateUser(
+      const User(
+        name: 'Riya Patel',
+        email: 'riya.patel@example.test',
+        phone: '+1 555 0100',
+        address: '24 Cedar Lane',
+        city: 'Portland',
+        pinCode: '97201',
+        location: '24 Cedar Lane, Portland, 97201',
+      ),
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.theme.copyWith(splashFactory: NoSplash.splashFactory),
