@@ -70,8 +70,8 @@ class ImpactCard extends StatelessWidget {
                   Expanded(
                     child: _ImpactMetric(
                       icon: Icons.stars_outlined,
-                      value: '${stats.rewardPoints}',
-                      label: 'Demo Points',
+                      value: 'Soon',
+                      label: 'Rewards',
                     ),
                   ),
                 ],

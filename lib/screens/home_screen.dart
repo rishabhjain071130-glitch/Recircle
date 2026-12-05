@@ -300,7 +300,7 @@ class _RewardsCard extends StatelessWidget {
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
-                'REWARD WALLET',
+                'REWARDS',
                 style: TextStyle(
                   color: Color(0xFFDCEFE2),
                   fontSize: 11,
@@ -351,7 +351,7 @@ class _RewardsCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
             ),
             icon: const Icon(Icons.history_rounded, size: 18),
-            label: const Text('View reward activity'),
+            label: const Text('About rewards'),
           ),
         ),
       ],
